@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>বাকি দেওয়ার খাতা</title>
+  <style>
+    :root{--bg:#f7f8fb;--card:#fff;--accent:#0b75c9;--danger:#e63946;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{font-family: "Noto Sans Bengali", Arial, sans-serif; margin:0; background:var(--bg); color:#0f172a}
+    header{background:linear-gradient(90deg,#0b75c9 0%,#36a3f8 100%); color:#fff; padding:18px 16px}
+    .container{max-width:1100px;margin:18px auto;padding:0 16px}
+    h1{margin:0;font-size:20px}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 6px 18px rgba(12,15,30,0.06);padding:14px}
+    form .row{display:flex;gap:10px;flex-wrap:wrap}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input,select,textarea{padding:8px 10px;border-radius:8px;border:1px solid #e6e9ef;font-size:14px;width:100%}
+    .col{flex:1;min-width:160px}
+    .actions{display:flex;gap:8px;align-items:center}
+    button{background:var(--accent);color:#fff;border:0;padding:9px 12px;border-radius:8px;cursor:pointer}
+    button.secondary{background:#fff;color:var(--accent);border:1px solid #dbeafe}
+    button.danger{background:var(--danger)}
+    .controls{display:flex;gap:8px;align-items:center;margin-top:10px}
+    .search{flex:1}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:left;font-size:14px}
+    th{background:#fbfdff;color:#0b2b4a}
+    td.right{text-align:right}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px}
+    .tag.unpaid{background:#fff3cd;color:#8a6d00}
+    .tag.paid{background:#d1fae5;color:#065f46}
+    footer{margin:18px 0;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:720px){.row{flex-direction:column}.controls{flex-direction:column;align-items:stretch}.actions{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>বাকি দেওয়ার খাতা</h1>
+      <div style="opacity:.95;margin-top:6px;font-size:13px">সহজে বাকি লেনদেন যোগ, সম্পাদনা, চিহ্নিত এবং এক্সপোর্ট করুন</div>
+    </div>
+  </header>
+
+  <main class="container" style="margin-top:16px">
+    <section class="card">
+      <form id="entryForm">
+        <div class="row">
+          <div class="col">
+            <label for="name">নাম (গ্রাহক/দেযক)</label>
+            <input id="name" required placeholder="নাম লিখুন">
+          </div>
+          <div class="col">
+            <label for="amount">পরিমাণ (৳)</label>
+            <input id="amount" type="number" min="0" step="0.01" required placeholder="মোট টাকা">
+          </div>
+          <div class="col">
+            <label for="date">তারিখ</label>
+            <input id="date" type="date" required>
+          </div>
+          <div class="col">
+            <label for="status">স্ট্যাটাস</label>
+            <select id="status">
+              <option value="unpaid">বাকি</option>
+              <option value="paid">দিএয়া হয়েছে</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <label for="note">নোট / বিবরণ</label>
+          <textarea id="note" rows="2" placeholder="সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)"></textarea>
+        </div>
+
+        <div class="controls">
+          <div class="actions">
+            <button type="submit">যোগ করুন</button>
+            <button type="button" id="clearBtn" class="secondary">ফরম ক্লিয়ার</button>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <input id="filter" class="search" placeholder="নাম/বিবরণ অনুসারে সার্চ">
+            <select id="viewFilter" title="Filter">
+              <option value="all">সব</option>
+              <option value="unpaid">বাকি</option>
+              <option value="paid">পরিশোধিত</option>
+            </select>
+            <button id="exportBtn" type="button" class="secondary">Export CSV</button>
+            <button id="printBtn" type="button" class="secondary">Print</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <div style="overflow:auto">
+        <table id="ledgerTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>নাম</th>
+              <th>বিবরণ</th>
+              <th>তারিখ</th>
+              <th class="right">টাকা (৳)</th>
+              <th>স্ট্যাটাস</th>
+              <th>অ্যাকশন</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="4" style="font-weight:600">মোট বাকি</td>
+              <td class="right" id="totalUnpaid">৳0.00</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div>ডেটা ব্রাউজারের Local Storage-এ সেভ থাকে। ডাটা মুছে গেলে ব্যাকআপ নিন Export করে রাখুন।</div>
+    </footer>
+  </main>
+
+  <script>
+    // Simple debt ledger using localStorage
+    const form = document.getElementById('entryForm')
+    const nameInput = document.getElementById('name')
+    const amountInput = document.getElementById('amount')
+    const dateInput = document.getElementById('date')
+    const noteInput = document.getElementById('note')
+    const statusInput = document.getElementById('status')
+    const ledgerTableBody = document.querySelector('#ledgerTable tbody')
+    const filterInput = document.getElementById('filter')
+    const viewFilter = document.getElementById('viewFilter')
+    const exportBtn = document.getElementById('exportBtn')
+    const printBtn = document.getElementById('printBtn')
+    const clearBtn = document.getElementById('clearBtn')
+    const totalUnpaidEl = document.getElementById('totalUnpaid')
+
+    let entries = JSON.parse(localStorage.getItem('bakiEntries')||'[]')
+    let editId = null
+
+    function saveEntries(){
+      localStorage.setItem('bakiEntries', JSON.stringify(entries))
+    }
+
+    function formatCurrency(n){
+      return '৳'+Number(n||0).toFixed(2)
+    }
+
+    function render(){
+      const q = filterInput.value.trim().toLowerCase()
+      const view = viewFilter.value
+      ledgerTableBody.innerHTML = ''
+      let totalUnpaid = 0
+      const filtered = entries.filter(e=>{
+        if(view!=='all' && e.status!==view) return false
+        if(!q) return true
+        return (e.name||'').toLowerCase().includes(q) || (e.note||'').toLowerCase().includes(q)
+      })
+      if(filtered.length===0){
+        ledgerTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:18px;color:#6b7280">কোনো এন্ট্রি নেই</td></tr>'
+      }
+      filtered.forEach((e,i)=>{
+        const tr = document.createElement('tr')
+        const idx = entries.indexOf(e)+1
+        const statusTag = e.status==='paid' ? '<span class="tag paid">দিএয়া</span>' : '<span class="tag unpaid">বাকি</span>'
+        if(e.status!=='paid') totalUnpaid += Number(e.amount||0)
+        tr.innerHTML = `
+          <td>${idx}</td>
+          <td>${escapeHtml(e.name)}</td>
+          <td>${escapeHtml(e.note||'')}</td>
+          <td>${e.date||''}</td>
+          <td class="right">${formatCurrency(e.amount)}</td>
+          <td>${statusTag}</td>
+          <td>
+            <button data-id="${e.id}" class="editBtn">Edit</button>
+            <button data-id="${e.id}" class="toggleBtn">Toggle</button>
+            <button data-id="${e.id}" class="delBtn" style="background:#fff;color:var(--accent);border:1px solid #fee2e2">Del</button>
+          </td>
+        `
+        ledgerTableBody.appendChild(tr)
+      })
+      totalUnpaidEl.textContent = formatCurrency(totalUnpaid)
+
+      // attach handlers
+      document.querySelectorAll('.editBtn').forEach(b=>b.addEventListener('click',()=>{
+        const id = b.getAttribute('data-id')
+        startEdit(id)
+      }))
+      document.querySelectorAll('.delBtn').forEach(b=>b.addEventListener('click',()=>{
+        const id = b.getAttribute('data-id')
+        if(confirm('এই এন্ট্রি মুছে ফেলতে চান?')) deleteEntry(id)
+      }))
+      document.querySelectorAll('.toggleBtn').forEach(b=>b.addEventListener('click',()=>{
+        const id = b.getAttribute('data-id')
+        toggleStatus(id)
+      }))
+    }
+
+    function addEntry(obj){
+      entries.push(obj)
+      saveEntries(); render()
+    }
+
+    function updateEntry(id, data){
+      const idx = entries.findIndex(e=>e.id===id)
+      if(idx>-1){ entries[idx] = {...entries[idx], ...data} }
+      saveEntries(); render(); editId=null
+    }
+
+    function deleteEntry(id){
+      entries = entries.filter(e=>e.id!==id)
+      saveEntries(); render()
+    }
+
+    function toggleStatus(id){
+      const idx = entries.findIndex(e=>e.id===id)
+      if(idx>-1){ entries[idx].status = entries[idx].status==='paid' ? 'unpaid' : 'paid' }
+      saveEntries(); render()
+    }
+
+    function startEdit(id){
+      const e = entries.find(x=>x.id===id)
+      if(!e) return
+      editId = id
+      nameInput.value = e.name
+      amountInput.value = e.amount
+      dateInput.value = e.date
+      noteInput.value = e.note||''
+      statusInput.value = e.status
+      window.scrollTo({top:0,behavior:'smooth'})
+    }
+
+    form.addEventListener('submit', (ev)=>{
+      ev.preventDefault()
+      const name = nameInput.value.trim()
+      const amount = parseFloat(amountInput.value)
+      const date = dateInput.value || new Date().toISOString().slice(0,10)
+      const note = noteInput.value.trim()
+      const status = statusInput.value
+      if(!name || isNaN(amount)) return alert('নাম ও সঠিক পরিমাণ বসান')
+
+      if(editId){
+        updateEntry(editId, {name, amount, date, note, status})
+      } else {
+        addEntry({id: 'id-'+Date.now(), name, amount, date, note, status})
+      }
+      form.reset(); editId=null
+    })
+
+    clearBtn.addEventListener('click', ()=>{
+      if(confirm('ফরম রিসেট করবেন?')) form.reset()
+    })
+
+    filterInput.addEventListener('input', render)
+    viewFilter.addEventListener('change', render)
+
+    exportBtn.addEventListener('click', ()=>{
+      if(entries.length===0) return alert('একটা এন্ট্রি নেই')
+      const csv = toCSV(entries)
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'})
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'baki-dewar-khata-'+new Date().toISOString().slice(0,10)+'.csv'
+      a.click()
+      URL.revokeObjectURL(url)
+    })
+
+    printBtn.addEventListener('click', ()=>{
+      window.print()
+    })
+
+    // helpers
+    function toCSV(arr){
+      const header = ['id','name','note','date','amount','status']
+      const rows = arr.map(r=>[r.id,escapeCsv(r.name),escapeCsv(r.note||''),r.date,Number(r.amount).toFixed(2),r.status])
+      return [header.join(','), ...rows.map(r=>r.join(','))].join('\n')
+    }
+    function escapeCsv(s){ if(s==null) return ''
+      return '"'+String(s).replace(/"/g,'""')+'"'
+    }
+
+    function escapeHtml(s){ if(!s) return ''
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    }
+
+    // initial sample data if empty
+    if(entries.length===0){
+      entries = [
+        {id:'id-s1', name:'রাহুল', note:'চিকেন বিল', date:new Date().toISOString().slice(0,10), amount:250.00, status:'unpaid'},
+        {id:'id-s2', name:'সুমনা', note:'বস্তা কেনা', date:new Date().toISOString().slice(0,10), amount:1200.00, status:'paid'}
+      ]
+      saveEntries()
+    }
+
+    render()
+  </script>
+</body>
+</html>
